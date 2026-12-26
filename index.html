@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RFS Dispatch — Gerador de Briefing e Plano de Voo</title>
+  <meta
+    name="description"
+    content="Gerador rápido de briefing e plano de voo offline para Real Flight Simulator (RFS) com cálculo de distância, pistas por vento, FL/step climb, cargas, flaps e TOD manual."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="data.js"></script>
+  <script defer src="planner.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+          </svg>
+        </div>
+        <div>
+          <h1>RFS Dispatch</h1>
+          <p class="brand-sub">Briefing &amp; Plano de Voo Rápido</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="presets" aria-label="Rotas rápidas">
+          <span class="presets-label">Rotas rápidas:</span>
+          <button type="button" class="preset-btn" data-origin="SBSP" data-dest="SBRJ" data-aircraft="B737-800" data-airline="GOL">SBSP→SBRJ</button>
+          <button type="button" class="preset-btn" data-origin="SBGR" data-dest="KMCO" data-aircraft="B787-9" data-airline="LATAM">SBGR→KMCO</button>
+          <button type="button" class="preset-btn" data-origin="SBGR" data-dest="OTHH" data-aircraft="B777-300ER" data-airline="Qatar Airways">SBGR→OTHH</button>
+          <button type="button" class="preset-btn" data-origin="SBKP" data-dest="SBSV" data-aircraft="A320neo" data-airline="Azul">SBKP→SBSV</button>
+        </div>
+        <div class="zulu-clock" title="Horário UTC (Zulu)">
+          <span class="zulu-label">UTC</span>
+          <span id="zulu-time" class="mono">--:--Z</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Flight Form + History -->
+    <aside class="sidebar">
+      <section class="panel form-panel" aria-labelledby="form-heading">
+        <div class="panel-header">
+          <h2 id="form-heading">Parâmetros do Voo</h2>
+          <span class="badge-subtle mono">18 ICAO · 7 ACFT</span>
+        </div>
+
+        <form id="briefing-form" novalidate>
+          <div class="route-inputs">
+            <div class="field">
+              <label for="origin-input">Origem (ICAO)</label>
+              <input
+                id="origin-input"
+                name="origin"
+                type="text"
+                maxlength="4"
+                list="airports-list"
+                placeholder="SBSP"
+                autocomplete="off"
+                required
+                class="mono uppercase-input"
+              />
+              <span id="origin-hint" class="field-hint">Ex: SBSP, SBGR, KMCO</span>
+            </div>
+
+            <button
+              type="button"
+              id="swap-route-btn"
+              class="swap-btn"
+              title="Inverter origem e destino"
+              aria-label="Inverter origem e destino"
+            >
+              ⇄
+            </button>
+
+            <div class="field">
+              <label for="dest-input">Destino (ICAO)</label>
+              <input
+                id="dest-input"
+                name="destination"
+                type="text"
+                maxlength="4"
+                list="airports-list"
+                placeholder="SBRJ"
+                autocomplete="off"
+                required
+                class="mono uppercase-input"
+              />
+              <span id="dest-hint" class="field-hint">Ex: SBRJ, SBSV, KJFK</span>
+            </div>
+          </div>
+
+          <datalist id="airports-list"></datalist>
+
+          <div class="field">
+            <label for="aircraft-select">Aeronave</label>
+            <select id="aircraft-select" name="aircraft" required></select>
+          </div>
+
+          <div class="field">
+            <label for="airline-input">
+              Companhia Aérea <span class="opt">(opcional)</span>
+            </label>
+            <input
+              id="airline-input"
+              name="airline"
+              type="text"
+              list="airlines-list"
+              placeholder="Ex: GOL, LATAM, Azul, Qatar Airways"
+              autocomplete="off"
+            />
+            <datalist id="airlines-list"></datalist>
+          </div>
+
+          <div class="wind-inputs">
+            <div class="field">
+              <label for="wind-dir-input">
+                Vento Dir. (°) <span class="opt">(opc.)</span>
+              </label>
+              <input
+                id="wind-dir-input"
+                name="windDir"
+                type="number"
+                min="0"
+                max="360"
+                step="1"
+                placeholder="Ex: 170"
+                class="mono"
+              />
+            </div>
+
+            <div class="field">
+              <label for="wind-speed-input">
+                Velocidade (kt) <span class="opt">(opc.)</span>
+              </label>
+              <input
+                id="wind-speed-input"
+                name="windSpeed"
+                type="number"
+                min="0"
+                max="99"
+                step="1"
+                placeholder="Ex: 12"
+                class="mono"
+              />
+            </div>
+          </div>
+
+          <div id="form-error" class="form-error" role="alert" hidden></div>
+
+          <button type="submit" id="generate-btn" class="btn-primary">
+            Gerar Briefing de Voo
+          </button>
+        </form>
+      </section>
+
+      <section class="panel history-panel" aria-labelledby="history-heading">
+        <div class="panel-header">
+          <h2 id="history-heading">Histórico Recente</h2>
+          <button type="button" id="clear-history-btn" class="btn-link" hidden>
+            Limpar
+          </button>
+        </div>
+        <div id="history-list" class="history-list">
+          <p class="empty-history">Nenhum plano gerado ainda.</p>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Column: Briefing Output -->
+    <section class="content" aria-live="polite">
+      <div id="empty-state" class="panel empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+          </svg>
+        </div>
+        <h2>Pronto para Despacho</h2>
+        <p>
+          Preencha origem, destino e aeronave ao lado (ou clique em uma rota rápida no topo) para gerar o briefing completo do voo no RFS.
+        </p>
+      </div>
+
+      <div id="briefing-output" class="briefing-output" hidden>
+        <!-- Briefing Action Header -->
+        <div class="briefing-header panel">
+          <div class="briefing-title-group">
+            <div class="route-banner">
+              <span id="out-origin-icao" class="mono icao-big">SBSP</span>
+              <span class="route-arrow" aria-hidden="true">→</span>
+              <span id="out-dest-icao" class="mono icao-big">SBRJ</span>
+              <span id="out-airline-badge" class="pill pill-info" hidden></span>
+            </div>
+            <p id="out-route-subtitle" class="route-subtitle"></p>
+          </div>
+          <div class="briefing-actions">
+            <button type="button" id="reroll-payload-btn" class="btn-secondary" title="Sortear novos valores realistas de PAX e Cargo">
+              ↻ Re-sortear Carga
+            </button>
+            <button type="button" id="copy-markdown-btn" class="btn-primary btn-copy">
+              Copiar Briefing (MD)
+            </button>
+          </div>
+        </div>
+
+        <!-- Operational Alerts -->
+        <div id="alerts-container" class="alerts-stack" hidden></div>
+
+        <!-- Card 1: Resumo da Rota -->
+        <article class="panel card" aria-labelledby="card-route-title">
+          <div class="panel-header">
+            <h2 id="card-route-title">1. Resumo da Rota</h2>
+            <span id="out-acft-tag" class="badge-subtle mono"></span>
+          </div>
+
+          <div class="metrics-grid metrics-4">
+            <div class="metric">
+              <span class="metric-label">Distância</span>
+              <span id="out-distance" class="metric-value mono">-- NM</span>
+              <span id="out-bearing" class="metric-sub mono">Proa ---°</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Duração Estimada</span>
+              <span id="out-duration" class="metric-value mono">--h --m</span>
+              <span id="out-speed" class="metric-sub mono">--- kt</span>
+            </div>
+            <div class="metric metric-wide">
+              <span class="metric-label">Nível de Cruzeiro (FL)</span>
+              <span id="out-fl" class="metric-value mono accent-cyan">FL---</span>
+              <span id="out-fl-detail" class="metric-sub"></span>
+            </div>
+          </div>
+
+          <div class="runway-grid">
+            <div class="runway-box">
+              <div class="runway-box-top">
+                <span class="metric-label">Decolagem Sugerida</span>
+                <span id="out-dep-tag" class="pill pill-nominal">Normal</span>
+              </div>
+              <div class="runway-main">
+                <span id="out-dep-rwy" class="mono rwy-code">RWY --</span>
+                <span id="out-dep-len" class="mono rwy-len">---- m</span>
+              </div>
+              <p id="out-dep-reason" class="runway-reason"></p>
+              <p id="out-dep-note" class="runway-note"></p>
+            </div>
+
+            <div class="runway-box">
+              <div class="runway-box-top">
+                <span class="metric-label">Pouso Sugerido</span>
+                <span id="out-arr-tag" class="pill pill-nominal">Normal</span>
+              </div>
+              <div class="runway-main">
+                <span id="out-arr-rwy" class="mono rwy-code">RWY --</span>
+                <span id="out-arr-len" class="mono rwy-len">---- m</span>
+              </div>
+              <p id="out-arr-reason" class="runway-reason"></p>
+              <p id="out-arr-note" class="runway-note"></p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 2: Cargas e Combustível -->
+        <article class="panel card" aria-labelledby="card-payload-title">
+          <div class="panel-header">
+            <h2 id="card-payload-title">2. Cargas e Combustível (Gate)</h2>
+            <span id="out-weight-badge" class="pill pill-amber" hidden>Peso Reduzido (Pista Curta)</span>
+          </div>
+
+          <div class="metrics-grid metrics-4">
+            <div class="metric">
+              <span class="metric-label">PAX</span>
+              <span id="out-pax" class="metric-value mono">--</span>
+              <span id="out-pax-sub" class="metric-sub mono"></span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">CARGO</span>
+              <span id="out-cargo" class="metric-value mono">-- kg</span>
+              <span class="metric-sub">Porão / Bagagem</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">MEALS</span>
+              <span id="out-meals" class="metric-value mono">--</span>
+              <span id="out-meals-sub" class="metric-sub"></span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">FUEL Total</span>
+              <span id="out-fuel-time" class="metric-value mono accent-cyan">--h --m</span>
+              <span id="out-fuel-kg" class="metric-sub mono"></span>
+            </div>
+          </div>
+          <p id="out-fuel-breakdown" class="card-footnote mono"></p>
+        </article>
+
+        <!-- Card 3: Flaps Decolagem -->
+        <article class="panel card" aria-labelledby="card-takeoff-title">
+          <div class="panel-header">
+            <h2 id="card-takeoff-title">3. Sequência de Flaps na Decolagem</h2>
+            <span id="out-to-mode" class="pill pill-nominal">Pista Normal</span>
+          </div>
+
+          <div class="highlight-strip">
+            <div>
+              <span class="metric-label">Solo / Alinhamento</span>
+              <div id="out-to-flap" class="mono highlight-val">--</div>
+            </div>
+            <div class="align-right">
+              <span class="metric-label">VR Estimada</span>
+              <div id="out-to-vr" class="mono highlight-sub">-- kt</div>
+            </div>
+          </div>
+          <p id="out-to-notes" class="section-note"></p>
+
+          <h3 class="sub-heading">Recolhimento após GEAR UP</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>IAS / Momento</th>
+                  <th>Posição</th>
+                  <th>Referência</th>
+                </tr>
+              </thead>
+              <tbody id="out-to-retraction"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- Card 4: Flaps Pouso -->
+        <article class="panel card" aria-labelledby="card-landing-title">
+          <div class="panel-header">
+            <h2 id="card-landing-title">4. Aproximação e Flaps no Pouso</h2>
+            <span id="out-ldg-mode" class="pill pill-nominal">Pista Normal</span>
+          </div>
+
+          <div class="landing-config-strip">
+            <div class="landing-cfg-item">
+              <span class="metric-label">VREF Alvo</span>
+              <span id="out-ldg-vref" class="mono cfg-val">-- kt</span>
+            </div>
+            <div class="landing-cfg-item">
+              <span class="metric-label">AUTOBRAKE</span>
+              <span id="out-ldg-autobrake" class="mono cfg-val accent-amber">--</span>
+            </div>
+            <div class="landing-cfg-item">
+              <span class="metric-label">Reverso</span>
+              <span id="out-ldg-reverse" class="cfg-text">--</span>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Distância</th>
+                  <th>IAS Alvo</th>
+                  <th>Flaps</th>
+                  <th>Trem (Gear)</th>
+                  <th>Procedimento</th>
+                </tr>
+              </thead>
+              <tbody id="out-ldg-steps"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- Card 5: Cálculo Manual de TOD -->
+        <article class="panel card" aria-labelledby="card-tod-title">
+          <div class="panel-header">
+            <h2 id="card-tod-title">5. Cálculo Manual de TOD (Regra dos 3x)</h2>
+            <span class="badge-subtle mono">ΔALT ÷ 1000 × 3</span>
+          </div>
+
+          <div class="tod-controls">
+            <span class="metric-label">Altitude de Aproximação (IAF):</span>
+            <div class="tod-alt-group" role="group" aria-label="Altitude de aproximação">
+              <button type="button" class="tod-alt-btn active" data-alt="3000">3.000 ft</button>
+              <button type="button" class="tod-alt-btn" data-alt="5000">5.000 ft</button>
+              <div class="tod-custom-wrap">
+                <input
+                  id="tod-custom-alt"
+                  type="number"
+                  min="1000"
+                  max="15000"
+                  step="500"
+                  placeholder="Outra (ft)"
+                  aria-label="Outra altitude em pés"
+                  class="mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="metrics-grid metrics-2 tod-results">
+            <div class="metric">
+              <span class="metric-label">TOD Exato (3x)</span>
+              <span id="out-tod-base" class="metric-value mono accent-cyan">-- NM</span>
+              <span id="out-tod-formula" class="metric-sub mono"></span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">TOD Recomendado (+10 NM)</span>
+              <span id="out-tod-decel" class="metric-value mono">-- NM</span>
+              <span class="metric-sub">Margem p/ 250 kt abaixo de FL100</span>
+            </div>
+          </div>
+
+          <div class="tod-footer">
+            <div class="tod-footer-item">
+              <span class="metric-label">Nível de Referência</span>
+              <span id="out-tod-fl" class="mono">FL---</span>
+            </div>
+            <div class="tod-footer-item">
+              <span class="metric-label">Razão de Descida (VS ≈ GS×5)</span>
+              <span id="out-tod-vs" class="mono">~-2.200 fpm</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

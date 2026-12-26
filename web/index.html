@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RFS Dispatch — Operational Flight Plan</title>
+  <meta
+    name="description"
+    content="Gerador de briefing e Operational Flight Plan (OFP) para RFS com dados meteorológicos reais ao vivo (NOAA METAR/TAF e ventos em altitude), política de combustível ICAO e performance dinâmica."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fafafa' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="app.js"></script>
+</head>
+<body class="mode-centered">
+  <!-- Minimalist Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" id="brand-home-btn" class="brand" title="Voltar ao início">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+          </svg>
+        </span>
+        <span class="brand-name">RFS Dispatch</span>
+        <span class="brand-divider">/</span>
+        <span class="brand-env mono">OFP LIVE</span>
+      </button>
+
+      <div class="topbar-right">
+        <button type="button" id="new-flight-btn" class="btn-ghost btn-sm" hidden>
+          ← Novo Voo
+        </button>
+        <div class="live-pill" title="Integrado em tempo real com NOAA AWC METAR/TAF e Open-Meteo 250 hPa">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="mono">NOAA · ALOFT</span>
+        </div>
+        <div class="zulu-clock mono" id="zulu-time">--:--Z</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace: transitions smoothly from centered hero to sidebar + OFP -->
+  <main class="shell">
+    <!-- Left / Centered Parameter Column -->
+    <aside class="dispatch-rail">
+      <div class="hero-intro">
+        <h1>Despacho de Voo em Tempo Real</h1>
+        <p>
+          Planejamento operacional para RFS com METAR/TAF ao vivo, ventos em altitude, combustível ICAO e performance adaptada ao clima.
+        </p>
+      </div>
+
+      <section class="surface form-card" aria-labelledby="form-heading">
+        <div class="surface-head">
+          <h2 id="form-heading">Parâmetros do Voo</h2>
+          <span class="chip-muted mono" id="catalog-count">18 ICAO · 7 ACFT</span>
+        </div>
+
+        <form id="briefing-form" novalidate>
+          <div class="route-row">
+            <div class="field">
+              <label for="origin-input">Origem</label>
+              <input
+                id="origin-input"
+                name="origin"
+                type="text"
+                maxlength="4"
+                list="airports-list"
+                placeholder="SBGR"
+                autocomplete="off"
+                required
+                class="mono icao-input"
+              />
+              <span id="origin-hint" class="field-hint">ICAO de partida</span>
+            </div>
+
+            <button
+              type="button"
+              id="swap-route-btn"
+              class="swap-btn"
+              title="Inverter origem e destino"
+              aria-label="Inverter origem e destino"
+            >
+              ⇄
+            </button>
+
+            <div class="field">
+              <label for="dest-input">Destino</label>
+              <input
+                id="dest-input"
+                name="destination"
+                type="text"
+                maxlength="4"
+                list="airports-list"
+                placeholder="SCEL"
+                autocomplete="off"
+                required
+                class="mono icao-input"
+              />
+              <span id="dest-hint" class="field-hint">ICAO de chegada</span>
+            </div>
+          </div>
+
+          <datalist id="airports-list"></datalist>
+
+          <div class="field">
+            <label for="aircraft-select">Aeronave</label>
+            <select id="aircraft-select" name="aircraft" required></select>
+          </div>
+
+          <div class="field">
+            <label for="airline-input">Companhia Aérea <span class="opt">opcional</span></label>
+            <input
+              id="airline-input"
+              name="airline"
+              type="text"
+              list="airlines-list"
+              placeholder="Ex: LATAM, GOL, Azul, Qatar Airways"
+              autocomplete="off"
+            />
+            <datalist id="airlines-list"></datalist>
+          </div>
+
+          <details class="manual-wind-toggle" id="manual-wind-details">
+            <summary>
+              <span>Sobrescrever vento manualmente</span>
+              <span class="opt mono">padrão: METAR live</span>
+            </summary>
+            <div class="wind-row">
+              <div class="field">
+                <label for="wind-dir-input">Direção (°)</label>
+                <input
+                  id="wind-dir-input"
+                  name="windDir"
+                  type="number"
+                  min="0"
+                  max="360"
+                  step="1"
+                  placeholder="Auto"
+                  class="mono"
+                />
+              </div>
+              <div class="field">
+                <label for="wind-speed-input">Velocidade (kt)</label>
+                <input
+                  id="wind-speed-input"
+                  name="windSpeed"
+                  type="number"
+                  min="0"
+                  max="99"
+                  step="1"
+                  placeholder="Auto"
+                  class="mono"
+                />
+              </div>
+            </div>
+          </details>
+
+          <div id="form-error" class="form-error" role="alert" hidden></div>
+
+          <button type="submit" id="generate-btn" class="btn-vercel">
+            <span>Gerar Plano de Voo</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- Quick Presets -->
+      <div class="presets-bar" aria-label="Rotas rápidas">
+        <button type="button" class="preset-chip mono" data-origin="SBSP" data-dest="SBRJ" data-aircraft="B737-800" data-airline="GOL">SBSP → SBRJ</button>
+        <button type="button" class="preset-chip mono" data-origin="SBGR" data-dest="SCEL" data-aircraft="B787-9" data-airline="LATAM">SBGR → SCEL</button>
+        <button type="button" class="preset-chip mono" data-origin="SBGR" data-dest="KMCO" data-aircraft="A330-900neo" data-airline="Azul">SBGR → KMCO</button>
+        <button type="button" class="preset-chip mono" data-origin="SBGR" data-dest="OTHH" data-aircraft="B777-300ER" data-airline="Qatar Airways">SBGR → OTHH</button>
+      </div>
+
+      <!-- Recent History -->
+      <section class="surface history-card" id="history-card" aria-labelledby="history-heading" hidden>
+        <div class="surface-head">
+          <h2 id="history-heading">Histórico Recente</h2>
+          <button type="button" id="clear-history-btn" class="btn-text">Limpar</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </aside>
+
+    <!-- Right / Main Briefing Canvas -->
+    <section id="briefing-canvas" class="briefing-canvas" aria-live="polite" hidden>
+      <!-- OFP Top Header -->
+      <div class="surface ofp-header stagger-1">
+        <div class="ofp-route-block">
+          <div class="ofp-route-line">
+            <span id="out-origin-icao" class="mono icao-hero">SBGR</span>
+            <span class="ofp-arrow" aria-hidden="true">→</span>
+            <span id="out-dest-icao" class="mono icao-hero">SCEL</span>
+            <span id="out-airline-badge" class="badge-outline" hidden></span>
+            <span id="out-acft-badge" class="badge-outline mono"></span>
+          </div>
+          <p id="out-route-subtitle" class="ofp-subtitle"></p>
+        </div>
+        <div class="ofp-actions">
+          <button type="button" id="reroll-btn" class="btn-ghost" title="Atualizar METAR e re-sortear PAX/Cargo">
+            ↻ Recalcular
+          </button>
+          <button type="button" id="copy-markdown-btn" class="btn-vercel btn-sm-primary">
+            Copiar OFP (Markdown)
+          </button>
+        </div>
+      </div>
+
+      <!-- Operational Alerts -->
+      <div id="alerts-container" class="alerts-stack stagger-2" hidden></div>
+
+      <!-- Live Weather & Winds Aloft Telemetry -->
+      <article class="surface wx-panel stagger-2" aria-labelledby="wx-heading">
+        <div class="surface-head">
+          <h2 id="wx-heading">Meteorologia Ao Vivo &amp; Ventos em Altitude</h2>
+          <span id="out-wx-sources" class="chip-muted mono">NOAA AWC · Open-Meteo</span>
+        </div>
+
+        <div class="wx-grid">
+          <div class="wx-box">
+            <div class="wx-box-head">
+              <span class="mono wx-station" id="wx-orig-icao">ORIG</span>
+              <span class="flt-cat mono" id="wx-orig-cat">VFR</span>
+            </div>
+            <div class="wx-stats mono" id="wx-orig-stats">--°C · QNH ---- · DA ---- ft</div>
+            <code class="metar-raw mono" id="wx-orig-metar">--</code>
+          </div>
+
+          <div class="wx-box">
+            <div class="wx-box-head">
+              <span class="mono wx-station" id="wx-dest-icao">DEST</span>
+              <span class="flt-cat mono" id="wx-dest-cat">VFR</span>
+            </div>
+            <div class="wx-stats mono" id="wx-dest-stats">--°C · QNH ---- · DA ---- ft</div>
+            <code class="metar-raw mono" id="wx-dest-metar">--</code>
+          </div>
+
+          <div class="wx-box wx-box-aloft">
+            <div class="wx-box-head">
+              <span class="mono wx-station">ALOFT 250 hPa</span>
+              <span class="chip-muted mono" id="wx-aloft-comp">-- kt</span>
+            </div>
+            <div class="wx-stats mono" id="wx-aloft-stats">---° / -- kt · --°C</div>
+            <p class="wx-aloft-note" id="wx-aloft-note">Amostrado no ponto médio da rota ortodrômica.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 1: Resumo da Rota -->
+      <article class="surface card stagger-3" aria-labelledby="card-route-title">
+        <div class="surface-head">
+          <h2 id="card-route-title">1. Resumo da Rota</h2>
+          <span id="out-gs-tag" class="chip-muted mono">TAS --- · GS ---</span>
+        </div>
+
+        <div class="kpi-grid kpi-4">
+          <div class="kpi">
+            <span class="kpi-label">Distância</span>
+            <span id="out-distance" class="kpi-value mono">-- NM</span>
+            <span id="out-bearing" class="kpi-sub mono">Proa ---°</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Tempo Estimado (ETE)</span>
+            <span id="out-duration" class="kpi-value mono">--h --m</span>
+            <span id="out-wind-impact" class="kpi-sub mono">Ajustado ao vento</span>
+          </div>
+          <div class="kpi kpi-span-2">
+            <span class="kpi-label">Nível de Cruzeiro (RVSM)</span>
+            <span id="out-fl" class="kpi-value mono accent-text">FL---</span>
+            <span id="out-fl-detail" class="kpi-sub"></span>
+          </div>
+        </div>
+
+        <div class="runway-grid">
+          <div class="rwy-card">
+            <div class="rwy-top">
+              <span class="kpi-label">Decolagem Sugerida</span>
+              <span id="out-dep-badge" class="status-pill status-nominal">Normal</span>
+            </div>
+            <div class="rwy-headline">
+              <span id="out-dep-rwy" class="mono rwy-id">RWY --</span>
+              <span id="out-dep-len" class="mono rwy-len">---- m</span>
+            </div>
+            <p id="out-dep-reason" class="rwy-reason mono"></p>
+            <p id="out-dep-note" class="rwy-note"></p>
+          </div>
+
+          <div class="rwy-card">
+            <div class="rwy-top">
+              <span class="kpi-label">Pouso Sugerido</span>
+              <span id="out-arr-badge" class="status-pill status-nominal">Normal</span>
+            </div>
+            <div class="rwy-headline">
+              <span id="out-arr-rwy" class="mono rwy-id">RWY --</span>
+              <span id="out-arr-len" class="mono rwy-len">---- m</span>
+            </div>
+            <p id="out-arr-reason" class="rwy-reason mono"></p>
+            <p id="out-arr-note" class="rwy-note"></p>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 2: Cargas, Pesos & Combustível ICAO -->
+      <article class="surface card stagger-4" aria-labelledby="card-payload-title">
+        <div class="surface-head">
+          <h2 id="card-payload-title">2. Cargas, Pesos (O&amp;B) &amp; Combustível ICAO</h2>
+          <span id="out-weight-badge" class="status-pill status-warn" hidden>Restrição de Peso</span>
+        </div>
+
+        <div class="kpi-grid kpi-4">
+          <div class="kpi">
+            <span class="kpi-label">PAX</span>
+            <span id="out-pax" class="kpi-value mono">--</span>
+            <span id="out-pax-sub" class="kpi-sub mono"></span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">CARGO</span>
+            <span id="out-cargo" class="kpi-value mono">-- kg</span>
+            <span class="kpi-sub">Porão / Bagagem</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">MEALS</span>
+            <span id="out-meals" class="kpi-value mono">--</span>
+            <span id="out-meals-sub" class="kpi-sub"></span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">BLOCK FUEL</span>
+            <span id="out-fuel-time" class="kpi-value mono accent-text">--h --m</span>
+            <span id="out-fuel-kg" class="kpi-sub mono"></span>
+          </div>
+        </div>
+
+        <div class="fuel-breakdown-grid" id="out-fuel-grid"></div>
+
+        <div class="weights-row">
+          <div class="weight-bar-item">
+            <div class="weight-bar-head mono">
+              <span>ZFW</span>
+              <span id="w-zfw-text">-- / -- kg</span>
+            </div>
+            <div class="bar-track"><div id="w-zfw-bar" class="bar-fill"></div></div>
+          </div>
+          <div class="weight-bar-item">
+            <div class="weight-bar-head mono">
+              <span>TOW</span>
+              <span id="w-tow-text">-- / -- kg</span>
+            </div>
+            <div class="bar-track"><div id="w-tow-bar" class="bar-fill"></div></div>
+          </div>
+          <div class="weight-bar-item">
+            <div class="weight-bar-head mono">
+              <span>LW</span>
+              <span id="w-lw-text">-- / -- kg</span>
+            </div>
+            <div class="bar-track"><div id="w-lw-bar" class="bar-fill"></div></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 3: Decolagem e Flaps -->
+      <article class="surface card stagger-5" aria-labelledby="card-takeoff-title">
+        <div class="surface-head">
+          <h2 id="card-takeoff-title">3. Decolagem, V-Speeds &amp; Flaps</h2>
+          <span id="out-to-badge" class="status-pill status-nominal">Pista Seca / Normal</span>
+        </div>
+
+        <div class="vspeeds-strip">
+          <div class="vspeed-main">
+            <span class="kpi-label">Flap / Empuxo</span>
+            <div class="mono vspeed-flap" id="out-to-flap">--</div>
+            <span class="kpi-sub" id="out-to-thrust">--</span>
+          </div>
+          <div class="vspeed-box">
+            <span class="kpi-label">V1</span>
+            <span id="out-v1" class="mono vspeed-num">---</span>
+          </div>
+          <div class="vspeed-box">
+            <span class="kpi-label">VR</span>
+            <span id="out-vr" class="mono vspeed-num accent-text">---</span>
+          </div>
+          <div class="vspeed-box">
+            <span class="kpi-label">V2</span>
+            <span id="out-v2" class="mono vspeed-num">---</span>
+          </div>
+        </div>
+
+        <p id="out-to-notes" class="section-note"></p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>IAS / Momento</th>
+                <th>Posição</th>
+                <th>Procedimento</th>
+              </tr>
+            </thead>
+            <tbody id="out-to-retraction"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Card 4: Aproximação e Pouso -->
+      <article class="surface card stagger-5" aria-labelledby="card-landing-title">
+        <div class="surface-head">
+          <h2 id="card-landing-title">4. Aproximação, Flaps &amp; Frenagem</h2>
+          <span id="out-ldg-badge" class="status-pill status-nominal">Pista Seca / Normal</span>
+        </div>
+
+        <div class="landing-strip">
+          <div class="landing-item">
+            <span class="kpi-label">VREF</span>
+            <span id="out-ldg-vref" class="mono cfg-num">-- kt</span>
+          </div>
+          <div class="landing-item">
+            <span class="kpi-label">VAPP (c/ Vento)</span>
+            <span id="out-ldg-vapp" class="mono cfg-num accent-text">-- kt</span>
+          </div>
+          <div class="landing-item">
+            <span class="kpi-label">AUTOBRAKE</span>
+            <span id="out-ldg-autobrake" class="mono cfg-num warn-text">--</span>
+          </div>
+          <div class="landing-item">
+            <span class="kpi-label">Reverso</span>
+            <span id="out-ldg-reverse" class="cfg-desc">--</span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Distância</th>
+                <th>IAS Alvo</th>
+                <th>Flaps</th>
+                <th>Gear</th>
+                <th>Procedimento</th>
+              </tr>
+            </thead>
+            <tbody id="out-ldg-steps"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Card 5: TOD Manual -->
+      <article class="surface card stagger-5" aria-labelledby="card-tod-title">
+        <div class="surface-head">
+          <h2 id="card-tod-title">5. Cálculo Manual de TOD (Regra 3x + Vento)</h2>
+          <span class="chip-muted mono">ΔALT ÷ 1000 × 3</span>
+        </div>
+
+        <div class="tod-controls">
+          <span class="kpi-label">Altitude de Aproximação (IAF)</span>
+          <div class="tod-btn-group" role="group" aria-label="Altitude de aproximação">
+            <button type="button" class="tod-btn active" data-alt="3000">3.000 ft</button>
+            <button type="button" class="tod-btn" data-alt="5000">5.000 ft</button>
+            <input
+              id="tod-custom-alt"
+              type="number"
+              min="1000"
+              max="15000"
+              step="500"
+              placeholder="Outra (ft)"
+              aria-label="Outra altitude em pés"
+              class="mono tod-input"
+            />
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-4">
+          <div class="kpi">
+            <span class="kpi-label">TOD Exato (3x)</span>
+            <span id="out-tod-base" class="kpi-value mono">-- NM</span>
+            <span id="out-tod-formula" class="kpi-sub mono"></span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Correção de Vento</span>
+            <span id="out-tod-wind" class="kpi-value mono">0 NM</span>
+            <span class="kpi-sub">Baseado no vento em rota</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">TOD Recomendado</span>
+            <span id="out-tod-decel" class="kpi-value mono accent-text">-- NM</span>
+            <span class="kpi-sub">+10 NM desaceleração</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Razão de Descida</span>
+            <span id="out-tod-vs" class="kpi-value mono">-2.200 fpm</span>
+            <span id="out-tod-fl" class="kpi-sub mono">FL--- → 3.000 ft</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- SimBrief-style Dispatch Loading Overlay -->
+  <div id="dispatch-loader" class="loader-overlay" role="dialog" aria-modal="true" aria-labelledby="loader-title" hidden>
+    <div class="loader-card">
+      <div class="loader-top">
+        <div class="loader-badge mono">SIMBRIEF-STYLE DISPATCH ENGINE</div>
+        <h2 id="loader-title" class="mono">SBGR → SCEL</h2>
+        <p id="loader-subtitle" class="loader-sub">Compilando Operational Flight Plan...</p>
+      </div>
+
+      <div class="loader-progress-wrap">
+        <div class="loader-progress-meta mono">
+          <span id="loader-status-text">Inicializando despacho...</span>
+          <span id="loader-pct">0%</span>
+        </div>
+        <div class="loader-bar-track">
+          <div id="loader-bar-fill" class="loader-bar-fill"></div>
+        </div>
+      </div>
+
+      <ul class="loader-steps" id="loader-steps">
+        <li data-step="0"><span class="step-dot"></span><span>Consultando NOAA AWC (METAR &amp; TAF ao vivo)</span></li>
+        <li data-step="1"><span class="step-dot"></span><span>Amostrando ventos em altitude 250 hPa (FL340)</span></li>
+        <li data-step="2"><span class="step-dot"></span><span>Calculando vento de proa/través, DA e pistas ativas</span></li>
+        <li data-step="3"><span class="step-dot"></span><span>Aplicando política de combustível ICAO e O&amp;B</span></li>
+        <li data-step="4"><span class="step-dot"></span><span>Gerando V-Speeds dinâmicas, flaps e TOD</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

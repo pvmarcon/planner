@@ -23,9 +23,9 @@ type metaResponse struct {
 func main() {
 	defaultPort := os.Getenv("PORT")
 	if defaultPort == "" {
-		defaultPort = "47382"
+		defaultPort = "47381"
 	}
-	port := flag.String("port", defaultPort, "HTTP server port")
+	port := flag.String("port", defaultPort, "HTTP API port")
 	flag.Parse()
 
 	wxClient := aviation.NewWeatherClient()
@@ -117,15 +117,22 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "engine": "rfs-dispatch-go"})
 	})
 
-	// Static frontend served from ./web
-	fileServer := http.FileServer(http.Dir("web"))
-	mux.Handle("/", fileServer)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 
 	addr := ":" + *port
-	log.Printf("RFS Dispatch Go server listening on http://localhost%s", addr)
+	log.Printf("RFS Dispatch Go API listening on http://localhost%s", addr)
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	if err := srv.ListenAndServe(); err != nil {

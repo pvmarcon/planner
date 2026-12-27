@@ -1,0 +1,274 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { TopBar } from "@/components/TopBar";
+import { DispatchForm, type DispatchFormValues } from "@/components/DispatchForm";
+import { BriefingView } from "@/components/BriefingView";
+import { SimBriefLoader } from "@/components/SimBriefLoader";
+import type { Aircraft, Airport, BriefingResponse, MetaResponse } from "@/types/aviation";
+
+const HISTORY_KEY = "rfs_dispatch_ofp_history_v3";
+const MAX_HISTORY = 10;
+
+const STEP_STATUS_LABELS = [
+  "Buscando METAR/TAF na NOAA AWC...",
+  "Amostrando ventos 250 hPa na rota...",
+  "Calculando pistas e altitude densidade...",
+  "Computando combustível ICAO e O&B...",
+  "Finalizando V-Speeds, flaps e TOD...",
+];
+
+const STEP_PCTS = [22, 44, 66, 84, 95];
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export default function HomePage() {
+  const [airports, setAirports] = useState<Airport[]>([]);
+  const [aircraftList, setAircraftList] = useState<Aircraft[]>([]);
+  const [airlines, setAirlines] = useState<string[]>([]);
+
+  const [values, setValues] = useState<DispatchFormValues>({
+    origin: "SBGR",
+    destination: "SCEL",
+    aircraft: "B787-9",
+    airline: "LATAM",
+    windDir: "",
+    windSpeed: "",
+  });
+
+  const [briefing, setBriefing] = useState<BriefingResponse | null>(null);
+  const [isDispatched, setIsDispatched] = useState(false);
+  const [error, setError] = useState("");
+  const [history, setHistory] = useState<BriefingResponse[]>([]);
+  const [toast, setToast] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  // SimBrief-style Loader State
+  const [loaderOpen, setLoaderOpen] = useState(false);
+  const [loaderStep, setLoaderStep] = useState(0);
+  const [loaderPct, setLoaderPct] = useState(0);
+  const [loaderStatus, setLoaderStatus] = useState("Inicializando despacho...");
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  // Load airport/aircraft catalog from Go API & localStorage history
+  useEffect(() => {
+    let active = true;
+    fetch("/api/meta")
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<MetaResponse>;
+      })
+      .then((data) => {
+        if (!active) return;
+        setAirports(data.airports || []);
+        setAircraftList(data.aircraft || []);
+        setAirlines(data.airlines || []);
+      })
+      .catch(() => {
+        if (active) setError("Não foi possível carregar o catálogo da API Go (/api/meta).");
+      });
+
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setHistory(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const persistHistory = useCallback((next: BriefingResponse[]) => {
+    setHistory(next);
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const runDispatch = useCallback(
+    async (formVals: DispatchFormValues, saveToHistory: boolean) => {
+      setError("");
+      const origin = formVals.origin.trim().toUpperCase();
+      const destination = formVals.destination.trim().toUpperCase();
+
+      if (!origin || !destination) {
+        setError("Informe os códigos ICAO de origem e destino.");
+        return;
+      }
+
+      const qs = new URLSearchParams({
+        origin,
+        destination,
+        aircraft: formVals.aircraft,
+        airline: formVals.airline.trim(),
+        targetApproachAltFt: "3000",
+      });
+      if (formVals.windDir !== "") qs.set("manualWindDir", formVals.windDir);
+      if (formVals.windSpeed !== "") qs.set("manualWindSpeed", formVals.windSpeed);
+
+      setLoaderOpen(true);
+      setLoaderStep(0);
+      setLoaderPct(8);
+      setLoaderStatus("Conectando ao motor Go...");
+
+      const apiPromise = fetch(`/api/briefing?${qs.toString()}`).then(async (res) => {
+        const text = await res.text();
+        let data: BriefingResponse & { error?: string };
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error(`HTTP ${res.status}: ${text.slice(0, 120)}`);
+        }
+        if (!res.ok) throw new Error(data.error || `Erro HTTP ${res.status}`);
+        return data;
+      });
+
+      const animPromise = (async () => {
+        for (let i = 0; i < STEP_STATUS_LABELS.length; i++) {
+          setLoaderStep(i);
+          setLoaderPct(STEP_PCTS[i]);
+          setLoaderStatus(STEP_STATUS_LABELS[i]);
+          await sleep(210);
+        }
+      })();
+
+      try {
+        const [result] = await Promise.all([apiPromise, animPromise]);
+        setLoaderPct(100);
+        setLoaderStatus("OFP compilado com sucesso.");
+        await sleep(200);
+        setLoaderOpen(false);
+
+        setBriefing(result);
+        setIsDispatched(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+
+        if (saveToHistory) {
+          const next = [result, ...history].slice(0, MAX_HISTORY);
+          persistHistory(next);
+        }
+      } catch (err) {
+        setLoaderOpen(false);
+        setError(err instanceof Error ? err.message : "Falha ao calcular plano de voo.");
+      }
+    },
+    [history, persistHistory]
+  );
+
+  const handleCopyMarkdown = useCallback(async () => {
+    if (!briefing) return;
+    try {
+      await navigator.clipboard.writeText(briefing.markdown);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = briefing.markdown;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    showToast("OFP copiado em Markdown!");
+    setTimeout(() => setCopied(false), 1800);
+  }, [briefing, showToast]);
+
+  return (
+    <>
+      <TopBar
+        isDispatched={isDispatched}
+        onResetHome={() => {
+          setIsDispatched(false);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
+
+      <main className={`shell ${isDispatched ? "mode-dispatched" : "mode-centered"}`}>
+        <DispatchForm
+          isDispatched={isDispatched}
+          values={values}
+          airports={airports}
+          aircraftList={aircraftList}
+          airlines={airlines}
+          error={error}
+          history={history}
+          activeBriefingId={briefing?.id}
+          onChange={(patch) => setValues((prev) => ({ ...prev, ...patch }))}
+          onSwap={() =>
+            setValues((prev) => ({
+              ...prev,
+              origin: prev.destination,
+              destination: prev.origin,
+            }))
+          }
+          onSubmit={() => runDispatch(values, true)}
+          onSelectPreset={(preset) => {
+            const next = { ...values, ...preset };
+            setValues(next);
+            runDispatch(next, true);
+          }}
+          onSelectHistory={(item) => {
+            setBriefing(item);
+            setValues({
+              origin: item.origin.icao,
+              destination: item.destination.icao,
+              aircraft: item.aircraft.id,
+              airline: item.airline || "",
+              windDir: "",
+              windSpeed: "",
+            });
+            setIsDispatched(true);
+          }}
+          onDeleteHistory={(id) => {
+            persistHistory(history.filter((h) => h.id !== id));
+          }}
+          onClearHistory={() => {
+            persistHistory([]);
+            showToast("Histórico limpo.");
+          }}
+        />
+
+        {isDispatched && briefing && (
+          <BriefingView
+            key={briefing.id}
+            briefing={briefing}
+            onRecalculate={() => runDispatch(values, false)}
+            onCopyMarkdown={handleCopyMarkdown}
+            copied={copied}
+          />
+        )}
+      </main>
+
+      <SimBriefLoader
+        visible={loaderOpen}
+        origin={values.origin.trim().toUpperCase()}
+        destination={values.destination.trim().toUpperCase()}
+        aircraft={values.aircraft}
+        airline={values.airline.trim()}
+        activeStep={loaderStep}
+        progressPct={loaderPct}
+        statusText={loaderStatus}
+      />
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </>
+  );
+}

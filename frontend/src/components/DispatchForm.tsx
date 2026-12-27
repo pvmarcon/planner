@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, ArrowRight, X } from "lucide-react";
+import { AirlineLogo } from "@/components/AirlineLogo";
 import type { Aircraft, Airport, BriefingResponse } from "@/types/aviation";
 
 export interface DispatchFormValues {
@@ -33,7 +34,8 @@ interface DispatchFormProps {
 const PRESETS = [
   { label: "SBSP → SBRJ", origin: "SBSP", destination: "SBRJ", aircraft: "B737-800", airline: "GOL" },
   { label: "SBGR → SCEL", origin: "SBGR", destination: "SCEL", aircraft: "B787-9", airline: "LATAM" },
-  { label: "SBGR → KMCO", origin: "SBGR", destination: "KMCO", aircraft: "A330-900neo", airline: "Azul" },
+  { label: "SBGR → LPPT", origin: "SBGR", destination: "LPPT", aircraft: "A330-900neo", airline: "TAP Air Portugal" },
+  { label: "SBKP → KMCO", origin: "SBKP", destination: "KMCO", aircraft: "A330-900neo", airline: "Azul" },
   { label: "SBGR → OTHH", origin: "SBGR", destination: "OTHH", aircraft: "B777-300ER", airline: "Qatar Airways" },
 ];
 
@@ -66,7 +68,7 @@ export function DispatchForm({
         <div className="hero-header">
           <h1>Despacho de Voo em Tempo Real</h1>
           <p>
-            Briefing operacional para RFS com METAR/TAF ao vivo, ventos em altitude, combustível ICAO e performance dinâmica.
+            Plano de voo completo estilo SimBrief com mapa da rota, clima real ao vivo e explicações simples para qualquer piloto.
           </p>
         </div>
       )}
@@ -78,7 +80,7 @@ export function DispatchForm({
         <div className="card-head">
           <h2 id="form-heading">Parâmetros do Voo</h2>
           <span className="meta-chip mono">
-            {airports.length || 18} ICAO · {aircraftList.length || 7} ACFT
+            {airports.length || 66} ICAO · {aircraftList.length || 7} ACFT
           </span>
         </div>
 
@@ -106,8 +108,8 @@ export function DispatchForm({
               />
               <span className="field-hint">
                 {originAp
-                  ? `${originAp.name}${originAp.shortRunway ? " · Pista curta" : ""}`
-                  : "ICAO de partida"}
+                  ? `${originAp.city} (${originAp.iata})${originAp.shortRunway ? " · Curta" : ""}`
+                  : "Código ICAO de saída"}
               </span>
             </div>
 
@@ -137,8 +139,8 @@ export function DispatchForm({
               />
               <span className="field-hint">
                 {destAp
-                  ? `${destAp.name}${destAp.shortRunway ? " · Pista curta" : ""}`
-                  : "ICAO de chegada"}
+                  ? `${destAp.city} (${destAp.iata})${destAp.shortRunway ? " · Curta" : ""}`
+                  : "Código ICAO de chegada"}
               </span>
             </div>
           </div>
@@ -146,7 +148,7 @@ export function DispatchForm({
           <datalist id="airports-list">
             {airports.map((a) => (
               <option key={a.icao} value={a.icao}>
-                {a.icao} — {a.name} ({a.city})
+                {a.icao} ({a.iata}) — {a.name} · {a.country}
               </option>
             ))}
           </datalist>
@@ -186,16 +188,23 @@ export function DispatchForm({
               <span>Companhia Aérea</span>
               <span className="opt-tag">opcional</span>
             </label>
-            <input
-              id="airline-input"
-              type="text"
-              list="airlines-list"
-              placeholder="Ex: LATAM, GOL, Azul, Qatar Airways"
-              autoComplete="off"
-              value={values.airline}
-              onChange={(e) => onChange({ airline: e.target.value })}
-              className="input"
-            />
+            <div className="airline-input-wrap">
+              {values.airline.trim() && (
+                <span className="airline-input-logo">
+                  <AirlineLogo airline={values.airline} size={20} />
+                </span>
+              )}
+              <input
+                id="airline-input"
+                type="text"
+                list="airlines-list"
+                placeholder="Ex: LATAM, GOL, Azul, TAP Air Portugal"
+                autoComplete="off"
+                value={values.airline}
+                onChange={(e) => onChange({ airline: e.target.value })}
+                className={`input ${values.airline.trim() ? "has-logo" : ""}`}
+              />
+            </div>
             <datalist id="airlines-list">
               {airlines.map((name) => (
                 <option key={name} value={name} />
@@ -206,7 +215,7 @@ export function DispatchForm({
           <details className="wind-disclosure">
             <summary>
               <span>Sobrescrever vento manualmente</span>
-              <span className="opt-tag mono">padrão: METAR</span>
+              <span className="opt-tag mono">padrão: METAR ao vivo</span>
             </summary>
             <div className="wind-row">
               <div className="field">
@@ -269,7 +278,8 @@ export function DispatchForm({
                 })
               }
             >
-              {p.label}
+              <AirlineLogo airline={p.airline} size={15} />
+              <span>{p.label}</span>
             </button>
           ))}
         </div>
@@ -278,7 +288,7 @@ export function DispatchForm({
       {history.length > 0 && (
         <section className="card" aria-labelledby="history-heading">
           <div className="card-head">
-            <h2 id="history-heading">Histórico Recente</h2>
+            <h2 id="history-heading">Voos Recentes</h2>
             <button type="button" className="btn-text" onClick={onClearHistory}>
               Limpar
             </button>
@@ -300,15 +310,18 @@ export function DispatchForm({
                     }
                   }}
                 >
-                  <div className="history-info">
-                    <span className="history-route mono">
-                      {item.origin.icao} → {item.destination.icao}
-                    </span>
-                    <span className="history-sub">
-                      {item.aircraft.id}
-                      {item.airline ? ` · ${item.airline}` : ""} ·{" "}
-                      {item.route.distanceNM.toLocaleString("pt-BR")} NM
-                    </span>
+                  <div className="history-left">
+                    {item.airline && <AirlineLogo airline={item.airline} size={20} />}
+                    <div className="history-info">
+                      <span className="history-route mono">
+                        {item.origin.icao} → {item.destination.icao}
+                      </span>
+                      <span className="history-sub">
+                        {item.aircraft.id}
+                        {item.airline ? ` · ${item.airline}` : ""} ·{" "}
+                        {item.route.distanceNM.toLocaleString("pt-BR")} NM
+                      </span>
+                    </div>
                   </div>
                   <button
                     type="button"

@@ -191,9 +191,16 @@ export default function HomePage() {
     <>
       <TopBar
         isDispatched={isDispatched}
+        hasBriefing={Boolean(briefing)}
         onResetHome={() => {
           setIsDispatched(false);
           window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        onOpenCurrentOFP={() => {
+          if (briefing) {
+            setIsDispatched(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
         }}
       />
 

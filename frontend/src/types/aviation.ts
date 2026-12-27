@@ -195,6 +195,18 @@ export interface OperationalAlert {
   text: string;
 }
 
+export interface OperationalTip {
+  category: string;
+  title: string;
+  text: string;
+}
+
+export interface CommercialSuggestion {
+  summary: string;
+  recommendedAircraft: string[];
+  operatingAirlines: string[];
+}
+
 export interface BriefingResponse {
   id: string;
   generatedAt: string;
@@ -211,5 +223,7 @@ export interface BriefingResponse {
   landing: LandingPlan;
   tod: TODPlan;
   alerts: OperationalAlert[];
+  operationalTips?: OperationalTip[];
+  commercialSuggestion?: CommercialSuggestion;
   markdown: string;
 }

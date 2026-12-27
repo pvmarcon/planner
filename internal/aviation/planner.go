@@ -129,22 +129,24 @@ type OperationalAlert struct {
 }
 
 type BriefingResponse struct {
-	ID            string             `json:"id"`
-	GeneratedAt   string             `json:"generatedAt"`
-	Origin        Airport            `json:"origin"`
-	Destination   Airport            `json:"destination"`
-	Aircraft      Aircraft           `json:"aircraft"`
-	Airline       string             `json:"airline"`
-	OriginWeather StationWeather     `json:"originWeather"`
-	DestWeather   StationWeather     `json:"destWeather"`
-	CruiseWind    CruiseWind         `json:"cruiseWind"`
-	Route         RouteSummary       `json:"route"`
-	Payload       PayloadPlan        `json:"payload"`
-	Takeoff       TakeoffPlan        `json:"takeoff"`
-	Landing       LandingPlan        `json:"landing"`
-	TOD           TODPlan            `json:"tod"`
-	Alerts        []OperationalAlert `json:"alerts"`
-	Markdown      string             `json:"markdown"`
+	ID                   string               `json:"id"`
+	GeneratedAt          string               `json:"generatedAt"`
+	Origin               Airport              `json:"origin"`
+	Destination          Airport              `json:"destination"`
+	Aircraft             Aircraft             `json:"aircraft"`
+	Airline              string               `json:"airline"`
+	OriginWeather        StationWeather       `json:"originWeather"`
+	DestWeather          StationWeather       `json:"destWeather"`
+	CruiseWind           CruiseWind           `json:"cruiseWind"`
+	Route                RouteSummary         `json:"route"`
+	Payload              PayloadPlan          `json:"payload"`
+	Takeoff              TakeoffPlan          `json:"takeoff"`
+	Landing              LandingPlan          `json:"landing"`
+	TOD                  TODPlan              `json:"tod"`
+	Alerts               []OperationalAlert   `json:"alerts"`
+	OperationalTips      []OperationalTip     `json:"operationalTips"`
+	CommercialSuggestion CommercialSuggestion `json:"commercialSuggestion"`
+	Markdown             string               `json:"markdown"`
 }
 
 func toRad(d float64) float64 { return d * math.Pi / 180.0 }
@@ -279,13 +281,17 @@ func computeCruise(distNM int, bearingDeg int, ac Aircraft, cruiseWx *CruiseWind
 	}
 
 	gs := ac.CruiseSpeedKts + tailwind
-	if gs < 280 {
-		gs = 280
+	minGS := int(math.Max(65, float64(ac.CruiseSpeedKts)*0.65))
+	if gs < minGS {
+		gs = minGS
 	}
 
 	overheadHrs := 0.32
 	if distNM < 300 {
-		overheadHrs = 0.24
+		overheadHrs = 0.22
+	}
+	if ac.CeilingFL <= 180 {
+		overheadHrs = 0.15
 	}
 	durationHrs := float64(distNM)/float64(gs) + overheadHrs
 
@@ -301,13 +307,19 @@ func computeCruise(distNM int, bearingDeg int, ac Aircraft, cruiseWx *CruiseWind
 	detail := ""
 
 	if distNM < 260 {
-		if isEast {
+		if ac.CeilingFL <= 250 {
+			if isEast {
+				initFL = ac.PreferredFL.Short.Odd
+			} else {
+				initFL = ac.PreferredFL.Short.Even
+			}
+		} else if isEast {
 			initFL = 270
 		} else {
 			initFL = 280
 		}
 		finalFL = initFL
-		display = fmt.Sprintf("FL%d", initFL)
+		display = fmt.Sprintf("FL%03d", initFL)
 		detail = fmt.Sprintf("Voo curto (< 260 NM) · Regra %s", parity)
 	} else if distNM < 600 {
 		if isEast {
@@ -316,7 +328,7 @@ func computeCruise(distNM int, bearingDeg int, ac Aircraft, cruiseWx *CruiseWind
 			initFL = ac.PreferredFL.Short.Even
 		}
 		finalFL = initFL
-		display = fmt.Sprintf("FL%d", initFL)
+		display = fmt.Sprintf("FL%03d", initFL)
 		detail = fmt.Sprintf("Regra %s", parity)
 	} else if durationHrs >= 5.0 || distNM >= 2200 {
 		if isEast {
@@ -336,7 +348,7 @@ func computeCruise(distNM int, bearingDeg int, ac Aircraft, cruiseWx *CruiseWind
 			detail = fmt.Sprintf("Step Climb após ~45%% da rota · Regra %s", parity)
 		} else {
 			finalFL = initFL
-			display = fmt.Sprintf("FL%d", initFL)
+			display = fmt.Sprintf("FL%03d", initFL)
 			detail = fmt.Sprintf("Regra %s", parity)
 		}
 	} else {
@@ -346,7 +358,7 @@ func computeCruise(distNM int, bearingDeg int, ac Aircraft, cruiseWx *CruiseWind
 			initFL = ac.PreferredFL.Medium.Even
 		}
 		finalFL = initFL
-		display = fmt.Sprintf("FL%d", initFL)
+		display = fmt.Sprintf("FL%03d", initFL)
 		detail = fmt.Sprintf("Regra %s", parity)
 	}
 
@@ -451,8 +463,11 @@ func GenerateBriefing(ctx context.Context, wxClient *WeatherClient, req Briefing
 	}
 
 	pax := int(math.Round(float64(ac.MaxPax) * lf))
-	if pax < 12 {
-		pax = 12
+	if pax < 1 {
+		pax = 1
+	}
+	if pax > ac.MaxPax {
+		pax = ac.MaxPax
 	}
 	occPct := int(math.Round(float64(pax) / float64(ac.MaxPax) * 100.0))
 
@@ -460,26 +475,36 @@ func GenerateBriefing(ctx context.Context, wxClient *WeatherClient, req Briefing
 	if len(restrictionReasons) > 0 {
 		cargoFloat *= ac.ShortRunwayCargoFactor
 	}
-	cargoKg := roundTo100(cargoFloat)
+	var cargoKg int
+	if ac.CargoMaxKg <= 500 {
+		cargoKg = int(math.Round(cargoFloat/5.0)) * 5
+	} else {
+		cargoKg = roundTo100(cargoFloat)
+	}
 
 	// ICAO Fuel Policy (Taxi + Trip + 5% Contingency + Alternate 30m + Final Reserve 30m + Extra Wx)
-	// Slight fuel burn adjustment for hot/cold ISA aloft
 	burnRate := float64(ac.FuelBurnKgPerHr)
-	tripKg := roundTo100(durationHrs * burnRate)
-	if tripKg < 400 {
-		tripKg = 400
+	roundFuel := func(v float64) int {
+		if ac.FuelBurnKgPerHr < 300 {
+			return int(math.Round(v/5.0)) * 5
+		}
+		return roundTo100(v)
 	}
-	contKg := roundTo100(math.Max(float64(tripKg)*0.05, (5.0/60.0)*burnRate))
-	altKg := roundTo100(0.50 * burnRate)
-	finResKg := roundTo100(0.50 * burnRate * 0.85) // 30 min holding at 1500 ft
+	tripKg := roundFuel(durationHrs * burnRate)
+	if tripKg < 10 {
+		tripKg = 10
+	}
+	contKg := roundFuel(math.Max(float64(tripKg)*0.05, (5.0/60.0)*burnRate))
+	altKg := roundFuel(0.50 * burnRate)
+	finResKg := roundFuel(0.50 * burnRate * 0.85) // 30 min holding at 1500 ft
 
 	extraWxKg := 0
 	extraWxReason := ""
 	if destWx.IsConvective || destWx.FlightCategory == "LIFR" {
-		extraWxKg = roundTo100(0.40 * burnRate) // +24 min holding
+		extraWxKg = roundFuel(0.40 * burnRate) // +24 min holding
 		extraWxReason = fmt.Sprintf("+24 min extra (%s / convectivo em %s)", destWx.FlightCategory, dest.ICAO)
 	} else if destWx.FlightCategory == "IFR" || destWx.IsWet {
-		extraWxKg = roundTo100(0.25 * burnRate) // +15 min holding
+		extraWxKg = roundFuel(0.25 * burnRate) // +15 min holding
 		extraWxReason = fmt.Sprintf("+15 min extra (%s / pista molhada em %s)", destWx.FlightCategory, dest.ICAO)
 	}
 
@@ -717,8 +742,10 @@ func GenerateBriefing(ctx context.Context, wxClient *WeatherClient, req Briefing
 			Reverse:        reverse,
 			Steps:          ldgSteps,
 		},
-		TOD:    tod,
-		Alerts: alerts,
+		TOD:                  tod,
+		Alerts:               alerts,
+		OperationalTips:      BuildOperationalTips(origin, dest, origWx, destWx, ac, depRwy, arrRwy, distNM),
+		CommercialSuggestion: BuildCommercialSuggestion(origin, dest, distNM),
 	}
 
 	resp.Markdown = FormatBriefingMarkdown(resp)

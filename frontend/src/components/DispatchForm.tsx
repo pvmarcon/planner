@@ -59,8 +59,10 @@ export function DispatchForm({
   const originAp = airports.find((a) => a.icao === values.origin.trim().toUpperCase());
   const destAp = airports.find((a) => a.icao === values.destination.trim().toUpperCase());
 
+  const generalAv = aircraftList.filter((a) => a.category === "Geral / Executiva");
+  const regional = aircraftList.filter((a) => a.category === "Regional / Turboélice");
   const narrowbodies = aircraftList.filter((a) => a.category === "Narrowbody");
-  const widebodies = aircraftList.filter((a) => a.category !== "Narrowbody");
+  const widebodies = aircraftList.filter((a) => a.category === "Widebody");
 
   return (
     <aside className="dispatch-rail">
@@ -68,7 +70,7 @@ export function DispatchForm({
         <div className="hero-header">
           <h1>Despacho de Voo em Tempo Real</h1>
           <p>
-            Plano de voo completo estilo SimBrief com mapa da rota, clima real ao vivo e explicações simples para qualquer piloto.
+            Plano de voo completo estilo SimBrief com mapa da rota, clima real ao vivo e dicas operacionais para qualquer piloto.
           </p>
         </div>
       )}
@@ -80,7 +82,7 @@ export function DispatchForm({
         <div className="card-head">
           <h2 id="form-heading">Parâmetros do Voo</h2>
           <span className="meta-chip mono">
-            {airports.length || 66} ICAO · {aircraftList.length || 7} ACFT
+            {airports.length || 67} ICAO · {aircraftList.length || 18} ACFT
           </span>
         </div>
 
@@ -162,20 +164,38 @@ export function DispatchForm({
               onChange={(e) => onChange({ aircraft: e.target.value })}
               required
             >
+              {generalAv.length > 0 && (
+                <optgroup label="Aviação Geral / Executiva (Cessna)">
+                  {generalAv.map((ac) => (
+                    <option key={ac.id} value={ac.id}>
+                      {ac.id} — {ac.name} ({ac.maxPax} PAX)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {regional.length > 0 && (
+                <optgroup label="Regional / Turboélice (Embraer & ATR)">
+                  {regional.map((ac) => (
+                    <option key={ac.id} value={ac.id}>
+                      {ac.id} — {ac.name} ({ac.maxPax} PAX)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
               {narrowbodies.length > 0 && (
-                <optgroup label="Narrowbody (Curto / Médio Alcance)">
+                <optgroup label="Narrowbody (Boeing & Airbus)">
                   {narrowbodies.map((ac) => (
                     <option key={ac.id} value={ac.id}>
-                      {ac.id} · {ac.maxPax} PAX
+                      {ac.id} — {ac.name} ({ac.maxPax} PAX)
                     </option>
                   ))}
                 </optgroup>
               )}
               {widebodies.length > 0 && (
-                <optgroup label="Widebody (Médio / Longo Alcance)">
+                <optgroup label="Widebody (Longo Curso)">
                   {widebodies.map((ac) => (
                     <option key={ac.id} value={ac.id}>
-                      {ac.id} · {ac.maxPax} PAX
+                      {ac.id} — {ac.name} ({ac.maxPax} PAX)
                     </option>
                   ))}
                 </optgroup>

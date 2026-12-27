@@ -76,7 +76,9 @@ export default function RouteMap({ briefing, todNM }: RouteMapProps) {
     const map = L.map(containerRef.current, {
       zoomControl: true,
       attributionControl: false,
-      scrollWheelZoom: false,
+      scrollWheelZoom: true,
+      wheelPxPerZoomLevel: 80,
+      wheelDebounceTime: 40,
     });
     mapRef.current = map;
 

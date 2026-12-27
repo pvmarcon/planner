@@ -17,6 +17,7 @@ interface BriefingViewProps {
   briefing: BriefingResponse;
   onRecalculate: () => void;
   onCopyMarkdown: () => void;
+  onApplySuggestion: (patch: { aircraft?: string; airline?: string }) => void;
   copied: boolean;
 }
 
@@ -39,6 +40,7 @@ export function BriefingView({
   briefing: b,
   onRecalculate,
   onCopyMarkdown,
+  onApplySuggestion,
   copied,
 }: BriefingViewProps) {
   const [approachAltFt, setApproachAltFt] = useState<number>(b.tod.targetAltFt || 3000);
@@ -95,7 +97,7 @@ export function BriefingView({
   return (
     <section className="briefing-canvas" aria-live="polite">
       {/* OFP Banner with Airline Logo */}
-      <div className="card ofp-banner stagger-1">
+      <div id="ofp-top" className="card ofp-banner stagger-1">
         <div>
           <div className="ofp-route-line">
             {b.airline && <AirlineLogo airline={b.airline} size={28} />}
@@ -133,7 +135,7 @@ export function BriefingView({
         </div>
       </div>
 
-      {/* Plain-Language Flight Summary (Bridge between Technical & Accessible) */}
+      {/* Plain-Language Flight Summary */}
       <div className="plain-summary-card stagger-1">
         <span className="plain-summary-icon" aria-hidden="true">
           <Sparkles size={15} />
@@ -143,6 +145,78 @@ export function BriefingView({
           <p className="plain-summary-text">{plainSummary}</p>
         </div>
       </div>
+
+      {/* Contextual Operational Tips + Commercial Aviation Reference */}
+      {((b.operationalTips && b.operationalTips.length > 0) || b.commercialSuggestion) && (
+        <div className="intel-grid stagger-2">
+          {b.operationalTips && b.operationalTips.length > 0 && (
+            <article className="card intel-card" aria-labelledby="tips-heading">
+              <div className="card-head">
+                <h2 id="tips-heading">Dicas Operacionais da Rota &amp; Aeronave</h2>
+                <span className="meta-chip mono">{b.operationalTips.length} avisos</span>
+              </div>
+              <div className="tips-list">
+                {b.operationalTips.map((tip, i) => (
+                  <div key={i} className="tip-row">
+                    <div className="tip-row-head">
+                      <span className="tip-cat mono">{tip.category}</span>
+                      <strong className="tip-title">{tip.title}</strong>
+                    </div>
+                    <p className="tip-text">{tip.text}</p>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )}
+
+          {b.commercialSuggestion && (
+            <article className="card intel-card" aria-labelledby="commercial-heading">
+              <div className="card-head">
+                <h2 id="commercial-heading">Operação Comercial Real</h2>
+                <span className="meta-chip mono">
+                  {b.origin.icao} ↔ {b.destination.icao}
+                </span>
+              </div>
+              <p className="commercial-summary">{b.commercialSuggestion.summary}</p>
+
+              <div className="commercial-block">
+                <span className="kpi-label">Aeronaves usuais nesta rota</span>
+                <div className="suggestion-chips">
+                  {b.commercialSuggestion.recommendedAircraft.map((acId) => (
+                    <button
+                      key={acId}
+                      type="button"
+                      className={`sugg-chip mono ${b.aircraft.id === acId ? "current" : ""}`}
+                      onClick={() => onApplySuggestion({ aircraft: acId })}
+                      title={`Trocar aeronave para ${acId}`}
+                    >
+                      {acId}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="commercial-block">
+                <span className="kpi-label">Companhias que operam este trecho</span>
+                <div className="suggestion-chips">
+                  {b.commercialSuggestion.operatingAirlines.map((air) => (
+                    <button
+                      key={air}
+                      type="button"
+                      className={`sugg-chip ${b.airline.toLowerCase() === air.toLowerCase() ? "current" : ""}`}
+                      onClick={() => onApplySuggestion({ airline: air })}
+                      title={`Selecionar ${air}`}
+                    >
+                      <AirlineLogo airline={air} size={15} />
+                      <span>{air}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </article>
+          )}
+        </div>
+      )}
 
       {/* Operational Alerts */}
       {b.alerts && b.alerts.length > 0 && (
@@ -161,7 +235,7 @@ export function BriefingView({
         <div className="card-head">
           <h2 id="map-heading" className="head-with-icon">
             <Map size={15} />
-            <span>Mapa da Rota (Trajeto Ortodrômico)</span>
+            <span>Mapa da Rota (Trajeto Ortodrômico · Scroll p/ Zoom)</span>
           </h2>
           <span className="meta-chip mono">
             {b.origin.icao} → TOC → TOD ({tod.withDecel} NM) → {b.destination.icao}
@@ -171,7 +245,7 @@ export function BriefingView({
       </article>
 
       {/* Live Weather & Winds Aloft Telemetry */}
-      <article className="card stagger-3" aria-labelledby="wx-heading">
+      <article id="wx-section" className="card stagger-3" aria-labelledby="wx-heading">
         <div className="card-head">
           <h2 id="wx-heading">Meteorologia Ao Vivo &amp; Ventos em Altitude</h2>
           <span className="meta-chip mono">

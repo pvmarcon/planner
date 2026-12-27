@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { TopBar } from "@/components/TopBar";
+import { TopBar, type NavSection } from "@/components/TopBar";
 import { DispatchForm, type DispatchFormValues } from "@/components/DispatchForm";
 import { BriefingView } from "@/components/BriefingView";
 import { SimBriefLoader } from "@/components/SimBriefLoader";
@@ -15,7 +15,7 @@ const STEP_STATUS_LABELS = [
   "Amostrando ventos 250 hPa na rota...",
   "Calculando pistas e altitude densidade...",
   "Computando combustível ICAO e O&B...",
-  "Finalizando V-Speeds, flaps e TOD...",
+  "Finalizando mapa, velocidades e dicas...",
 ];
 
 const STEP_PCTS = [22, 44, 66, 84, 95];
@@ -40,6 +40,7 @@ export default function HomePage() {
 
   const [briefing, setBriefing] = useState<BriefingResponse | null>(null);
   const [isDispatched, setIsDispatched] = useState(false);
+  const [activeSection, setActiveSection] = useState<NavSection>("home");
   const [error, setError] = useState("");
   const [history, setHistory] = useState<BriefingResponse[]>([]);
   const [toast, setToast] = useState("");
@@ -88,6 +89,37 @@ export default function HomePage() {
       active = false;
     };
   }, []);
+
+  // Scroll-spy IntersectionObserver so the blue highlight on the left rail tracks what the user is viewing
+  useEffect(() => {
+    if (!isDispatched || !briefing) return;
+
+    const targets: { id: string; section: NavSection }[] = [
+      { id: "ofp-top", section: "ofp" },
+      { id: "route-map-section", section: "map" },
+      { id: "wx-section", section: "weather" },
+    ];
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          const match = targets.find((t) => t.id === visible[0].target.id);
+          if (match) setActiveSection(match.section);
+        }
+      },
+      { rootMargin: "-90px 0px -55% 0px", threshold: 0.1 }
+    );
+
+    targets.forEach((t) => {
+      const node = document.getElementById(t.id);
+      if (node) observer.observe(node);
+    });
+
+    return () => observer.disconnect();
+  }, [isDispatched, briefing]);
 
   const persistHistory = useCallback((next: BriefingResponse[]) => {
     setHistory(next);
@@ -154,6 +186,7 @@ export default function HomePage() {
 
         setBriefing(result);
         setIsDispatched(true);
+        setActiveSection("ofp");
         window.scrollTo({ top: 0, behavior: "smooth" });
 
         if (saveToHistory) {
@@ -166,6 +199,45 @@ export default function HomePage() {
       }
     },
     [history, persistHistory]
+  );
+
+  const handleNavigate = useCallback(
+    (section: NavSection) => {
+      setActiveSection(section);
+
+      if (section === "home") {
+        setIsDispatched(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      if (section === "history") {
+        const histEl = document.getElementById("history-heading");
+        if (histEl) {
+          histEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          showToast("Nenhum voo no histórico ainda.");
+        }
+        return;
+      }
+
+      if (!briefing) return;
+      if (!isDispatched) setIsDispatched(true);
+
+      requestAnimationFrame(() => {
+        const idMap: Record<string, string> = {
+          ofp: "ofp-top",
+          map: "route-map-section",
+          weather: "wx-section",
+        };
+        const target = document.getElementById(idMap[section]);
+        if (target) {
+          const y = target.getBoundingClientRect().top + window.scrollY - 68;
+          window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+        }
+      });
+    },
+    [briefing, isDispatched, showToast]
   );
 
   const handleCopyMarkdown = useCallback(async () => {
@@ -192,16 +264,11 @@ export default function HomePage() {
       <TopBar
         isDispatched={isDispatched}
         hasBriefing={Boolean(briefing)}
-        onResetHome={() => {
-          setIsDispatched(false);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-        onOpenCurrentOFP={() => {
-          if (briefing) {
-            setIsDispatched(true);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }
-        }}
+        activeSection={activeSection}
+        activeRouteLabel={
+          briefing ? `${briefing.origin.icao} → ${briefing.destination.icao} · ${briefing.aircraft.id}` : undefined
+        }
+        onNavigate={handleNavigate}
       />
 
       <main className={`shell ${isDispatched ? "mode-dispatched" : "mode-centered"}`}>
@@ -239,6 +306,7 @@ export default function HomePage() {
               windSpeed: "",
             });
             setIsDispatched(true);
+            setActiveSection("ofp");
           }}
           onDeleteHistory={(id) => {
             persistHistory(history.filter((h) => h.id !== id));
@@ -255,6 +323,11 @@ export default function HomePage() {
             briefing={briefing}
             onRecalculate={() => runDispatch(values, false)}
             onCopyMarkdown={handleCopyMarkdown}
+            onApplySuggestion={(patch) => {
+              const next = { ...values, ...patch };
+              setValues(next);
+              runDispatch(next, false);
+            }}
             copied={copied}
           />
         )}

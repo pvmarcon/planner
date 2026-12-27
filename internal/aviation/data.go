@@ -784,6 +784,370 @@ var Airports = map[string]Airport{
 }
 
 var AircraftProfiles = map[string]Aircraft{
+	// ===================== AVIAÇÃO GERAL / EXECUTIVA (CESSNA) =====================
+	"C172S": {
+		ID: "C172S", Name: "Cessna 172S Skyhawk", Manufacturer: "Cessna", Category: "Geral / Executiva",
+		CruiseSpeedKts: 122, CruiseMach: "122 KTAS", MaxRangeNM: 640, MinRunwayM: 550,
+		MaxPax: 3, LoadFactorMin: 0.34, LoadFactorMax: 1.0, ShortRunwayPaxFactor: 0.67,
+		CargoMinKg: 10, CargoMaxKg: 55, ShortRunwayCargoFactor: 0.5,
+		OEWKg: 767, MZFWKg: 1050, MTOWKg: 1157, MLWKg: 1157, MaxFuelKg: 152,
+		TaxiFuelKg: 5, FuelBurnKgPerHr: 32, CeilingFL: 140,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 75, Even: 65},
+			Medium: FLPair{Odd: 95, Even: 85},
+			Long:   FLPair{Odd: 115, Even: 105},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 0° (UP)", VRBaseKt: 55, Notes: "Decolagem normal com asa limpa; rotação suave a 55 kt."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 10°", VRBaseKt: 51, Notes: "Pista curta: Flaps 10° e potência máxima mantendo freios até estabilizar RPM."},
+			Retraction: []RetractionStep{
+				{IAS: "65 kt (Obstáculo livre)", Flap: "Flaps 0° (UP)", Note: "Recolher Flaps 10° acima de 300 ft AGL e acelerar para 74 kt (Vy)"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 62, VrefBaseShortKt: 58,
+			AutobrakeNormal: "Freio Manual Suave", AutobrakeWet: "Freio Manual Progressivo", AutobrakeShort: "Freio Manual Firme + Flap 0° no solo",
+			ReverseNormal: "Sem reverso (motor a pistão)", ReverseShort: "Sem reverso — recolher flaps após toque p/ maior frenagem",
+			Steps: []ApproachStep{
+				{DistNM: "8 NM", IAS: "95 kt", Flap: "Flaps 0°", Gear: "FIXO", Note: "Entrar no circuito de tráfego a 1.000 ft AGL"},
+				{DistNM: "4 NM (Perna do Vento)", IAS: "80 kt", Flap: "Flaps 10°", Gear: "FIXO", Note: "Reduzir potência para ~1.600 RPM"},
+				{DistNM: "2 NM (Base)", IAS: "70 kt", Flap: "Flaps 20°", Gear: "FIXO", Note: "Estabilizar rampa de descida"},
+				{DistNM: "1 NM (Final)", IAS: "VAPP", Flap: "Flaps 30°", Gear: "FIXO", Note: "Manter 60–65 kt até o arredondamento suave"},
+			},
+		},
+	},
+	"C208B": {
+		ID: "C208B", Name: "Cessna 208B Grand Caravan", Manufacturer: "Cessna", Category: "Geral / Executiva",
+		CruiseSpeedKts: 175, CruiseMach: "175 KTAS", MaxRangeNM: 1070, MinRunwayM: 750,
+		MaxPax: 12, LoadFactorMin: 0.65, LoadFactorMax: 0.92, ShortRunwayPaxFactor: 0.75,
+		CargoMinKg: 100, CargoMaxKg: 450, ShortRunwayCargoFactor: 0.6,
+		OEWKg: 2145, MZFWKg: 3500, MTOWKg: 3969, MLWKg: 3856, MaxFuelKg: 1009,
+		TaxiFuelKg: 20, FuelBurnKgPerHr: 145, CeilingFL: 180,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 90, Even: 80},
+			Medium: FLPair{Odd: 110, Even: 100},
+			Long:   FLPair{Odd: 130, Even: 120},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 10° (ou 20°)", VRBaseKt: 72, Notes: "Turboélice utilitário; Flaps 10° padrão em pistas asfaltadas."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 20°", VRBaseKt: 66, Notes: "Pista curta: Flaps 20° e torque máximo na decolagem."},
+			Retraction: []RetractionStep{
+				{IAS: "85 kt", Flap: "Flaps 10° (se T/O 20°)", Note: "Recolher acima de 400 ft AGL"},
+				{IAS: "95–100 kt", Flap: "Flaps 0° (UP)", Note: "Acelerar para 110–120 kt de subida de cruzeiro"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 78, VrefBaseShortKt: 73,
+			AutobrakeNormal: "Freio Manual + Beta", AutobrakeWet: "Beta / Reverso de Hélice", AutobrakeShort: "Reverso de Hélice + Freio Firme",
+			ReverseNormal: "Beta / Reverso suave de hélice", ReverseShort: "Full Reverse de hélice imediatamente no toque",
+			Steps: []ApproachStep{
+				{DistNM: "12 NM", IAS: "135 kt", Flap: "Flaps 0°", Gear: "FIXO", Note: "Iniciar desaceleração para entrada na terminal"},
+				{DistNM: "7 NM", IAS: "110 kt", Flap: "Flaps 10°", Gear: "FIXO", Note: "Alinhar com o eixo da pista"},
+				{DistNM: "4 NM", IAS: "95 kt", Flap: "Flaps 20°", Gear: "FIXO", Note: "Configuração intermediária na rampa"},
+				{DistNM: "2 NM (Final)", IAS: "VAPP", Flap: "Flaps 30°", Gear: "FIXO", Note: "Estabilizado; atenção à potência mínima do turboélice"},
+			},
+		},
+	},
+	"C525C": {
+		ID: "C525C", Name: "Cessna Citation CJ4", Manufacturer: "Cessna", Category: "Geral / Executiva",
+		CruiseSpeedKts: 435, CruiseMach: "M 0.77", MaxRangeNM: 2165, MinRunwayM: 1050,
+		MaxPax: 9, LoadFactorMin: 0.45, LoadFactorMax: 0.89, ShortRunwayPaxFactor: 0.78,
+		CargoMinKg: 60, CargoMaxKg: 260, ShortRunwayCargoFactor: 0.65,
+		OEWKg: 4660, MZFWKg: 5670, MTOWKg: 7761, MLWKg: 7103, MaxFuelKg: 2644,
+		TaxiFuelKg: 50, FuelBurnKgPerHr: 580, CeilingFL: 450,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 350, Even: 340},
+			Medium: FLPair{Odd: 410, Even: 400},
+			Long:   FLPair{Odd: 430, Even: 420, StepToOdd: 450, StepToEven: 440},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 15° (T/O & APR)", VRBaseKt: 112, Notes: "Jato executivo ágil; excelente razão de subida direto para FL410+."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 15° (TOGA)", VRBaseKt: 106, Notes: "Pista curta: empuxo TOGA total com peso reduzido."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter Flaps 15°", Note: "Subida inicial vigorosa até 1.000 ft AGL"},
+				{IAS: "155 kt", Flap: "Flaps 0° (UP)", Note: "Acelerar para 240–250 kt abaixo de FL100"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 110, VrefBaseShortKt: 105,
+			AutobrakeNormal: "Freio Manual + Ground Spoilers", AutobrakeWet: "Freio Firme + Spoilers", AutobrakeShort: "Freio Máximo + Spoilers",
+			ReverseNormal: "Sem reversor (usar Ground Spoilers)", ReverseShort: "Ground Spoilers imediatos no toque + frenagem firme",
+			Steps: []ApproachStep{
+				{DistNM: "15 NM", IAS: "190 kt", Flap: "Flaps 0°", Gear: "UP", Note: "Desaceleração inicial (jato leve perde velocidade devagar)"},
+				{DistNM: "10 NM", IAS: "160 kt", Flap: "Flaps 15°", Gear: "GEAR DOWN", Note: "Baixar trem de pouso para captura do Glide Slope"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "Flaps 35° (LAND)", Gear: "DOWN", Note: "Aproximação estabilizada; checar Spoilers"},
+			},
+		},
+	},
+
+	// ===================== REGIONAL / TURBOÉLICE (ATR & EMBRAER) =====================
+	"ATR72-600": {
+		ID: "ATR72-600", Name: "ATR 72-600", Manufacturer: "ATR", Category: "Regional / Turboélice",
+		CruiseSpeedKts: 275, CruiseMach: "275 KTAS", MaxRangeNM: 825, MinRunwayM: 1200,
+		MaxPax: 70, LoadFactorMin: 0.72, LoadFactorMax: 0.94, ShortRunwayPaxFactor: 0.85,
+		CargoMinKg: 350, CargoMaxKg: 1200, ShortRunwayCargoFactor: 0.7,
+		OEWKg: 13500, MZFWKg: 21000, MTOWKg: 23000, MLWKg: 22350, MaxFuelKg: 5000,
+		TaxiFuelKg: 70, FuelBurnKgPerHr: 620, CeilingFL: 250,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 170, Even: 160},
+			Medium: FLPair{Odd: 210, Even: 200},
+			Long:   FLPair{Odd: 230, Even: 220},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 15°", VRBaseKt: 108, Notes: "Configuração padrão ATR 72-600 em pistas regionais e curtas."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 15° (TOGA)", VRBaseKt: 103, Notes: "Ótimo desempenho em pistas curtas (SBRJ/SBNF/SBFN) com potência máxima."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter Flaps 15°", Note: "Manter velocidade de subida inicial (~120 kt)"},
+				{IAS: "145–150 kt", Flap: "Flaps 0° (UP)", Note: "Recolher flaps ao cruzar marca branca e acelerar para 170 kt"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 108, VrefBaseShortKt: 103,
+			AutobrakeNormal: "Freio Manual + Reverso Hélice", AutobrakeWet: "Reverso de Hélice + Freio Moderado", AutobrakeShort: "Full Reverse de Hélice + Freio Firme",
+			ReverseNormal: "Ground Idle / Reverso leve até 50 kt", ReverseShort: "Reverso máximo das hélices no toque até 40 kt",
+			Steps: []ApproachStep{
+				{DistNM: "15 NM", IAS: "180 kt", Flap: "Flaps 0°", Gear: "UP", Note: "Desaceleração inicial (limite Flap 15 é 185 kt)"},
+				{DistNM: "10 NM", IAS: "155 kt", Flap: "Flaps 15°", Gear: "GEAR DOWN", Note: "Baixar trem de pouso na captura do eixo"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "Flaps 30°", Gear: "DOWN", Note: "Manter potência controlada — evitar arredondamento longo"},
+			},
+		},
+	},
+	"E175": {
+		ID: "E175", Name: "Embraer E175", Manufacturer: "Embraer", Category: "Regional / Turboélice",
+		CruiseSpeedKts: 445, CruiseMach: "M 0.78", MaxRangeNM: 2200, MinRunwayM: 1300,
+		MaxPax: 88, LoadFactorMin: 0.74, LoadFactorMax: 0.93, ShortRunwayPaxFactor: 0.82,
+		CargoMinKg: 600, CargoMaxKg: 1800, ShortRunwayCargoFactor: 0.65,
+		OEWKg: 21890, MZFWKg: 31700, MTOWKg: 40370, MLWKg: 34100, MaxFuelKg: 9428,
+		TaxiFuelKg: 150, FuelBurnKgPerHr: 1450, CeilingFL: 410,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 330, Even: 320},
+			Medium: FLPair{Odd: 370, Even: 360},
+			Long:   FLPair{Odd: 370, Even: 380, StepToOdd: 390, StepToEven: 400},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 2", VRBaseKt: 132, Notes: "Configuração padrão Embraer E-Jet para pistas normais."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 4", VRBaseKt: 124, Notes: "Pista curta: Flaps 4 + empuxo TOGA total."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter Flap T/O", Note: "Acelerar suavemente após 1.000 ft AGL"},
+				{IAS: "165 kt", Flap: "Flaps 1", Note: "Recolher intermediário em aceleração"},
+				{IAS: "195 kt", Flap: "Flaps 0 (UP)", Note: "Asa limpa; acelerar para 250 kt abaixo de FL100"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 128, VrefBaseShortKt: 123,
+			AutobrakeNormal: "AUTOBRAKE LOW", AutobrakeWet: "AUTOBRAKE MED", AutobrakeShort: "AUTOBRAKE HI",
+			ReverseNormal: "Reverso moderado até 60 kt", ReverseShort: "Full Reverse no toque até 50 kt",
+			Steps: []ApproachStep{
+				{DistNM: "18 NM", IAS: "210 kt", Flap: "Flaps 1", Gear: "UP", Note: "Antecipar redução — asa Embraer tem baixo arrasto"},
+				{DistNM: "12 NM", IAS: "180 kt", Flap: "Flaps 2 / 3", Gear: "UP", Note: "Interceptar localizador"},
+				{DistNM: "9 NM", IAS: "160 kt", Flap: "Flaps 4", Gear: "GEAR DOWN", Note: "Baixar trem de pouso no Glide Slope"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "Flaps 5 / FULL", Gear: "DOWN", Note: "Usar Flaps FULL em pista curta/molhada"},
+			},
+		},
+	},
+	"E195": {
+		ID: "E195", Name: "Embraer E195", Manufacturer: "Embraer", Category: "Regional / Turboélice",
+		CruiseSpeedKts: 455, CruiseMach: "M 0.78", MaxRangeNM: 2300, MinRunwayM: 1320,
+		MaxPax: 118, LoadFactorMin: 0.75, LoadFactorMax: 0.94, ShortRunwayPaxFactor: 0.80,
+		CargoMinKg: 900, CargoMaxKg: 2600, ShortRunwayCargoFactor: 0.65,
+		OEWKg: 28970, MZFWKg: 42500, MTOWKg: 52290, MLWKg: 45800, MaxFuelKg: 12971,
+		TaxiFuelKg: 180, FuelBurnKgPerHr: 1750, CeilingFL: 410,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 330, Even: 320},
+			Medium: FLPair{Odd: 370, Even: 360},
+			Long:   FLPair{Odd: 370, Even: 380, StepToOdd: 390, StepToEven: 400},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 2", VRBaseKt: 138, Notes: "Configuração padrão Embraer E195 em pistas ≥ 1.800 m."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 4", VRBaseKt: 129, Notes: "Pista curta (SBRJ/SBSP): Flaps 4 + TOGA total."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter Flap T/O", Note: "Subida estável até 1.000 ft AGL"},
+				{IAS: "170 kt", Flap: "Flaps 1", Note: "Recolher ao ganhar velocidade"},
+				{IAS: "200 kt", Flap: "Flaps 0 (UP)", Note: "Asa limpa; acelerar para 250 kt abaixo de FL100"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 134, VrefBaseShortKt: 128,
+			AutobrakeNormal: "AUTOBRAKE LOW", AutobrakeWet: "AUTOBRAKE MED", AutobrakeShort: "AUTOBRAKE HI",
+			ReverseNormal: "Reverso moderado até 60 kt", ReverseShort: "Full Reverse no toque até 50 kt",
+			Steps: []ApproachStep{
+				{DistNM: "18 NM", IAS: "210 kt", Flap: "Flaps 1", Gear: "UP", Note: "Iniciar desaceleração cedo"},
+				{DistNM: "12 NM", IAS: "180 kt", Flap: "Flaps 2 / 3", Gear: "UP", Note: "Alinhar com o eixo da pista"},
+				{DistNM: "9 NM", IAS: "162 kt", Flap: "Flaps 4", Gear: "GEAR DOWN", Note: "Trem embaixo na captura da rampa"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "Flaps 5 / FULL", Gear: "DOWN", Note: "Flaps FULL em pista curta ou molhada"},
+			},
+		},
+	},
+	"E195-E2": {
+		ID: "E195-E2", Name: "Embraer E195-E2", Manufacturer: "Embraer", Category: "Regional / Turboélice",
+		CruiseSpeedKts: 465, CruiseMach: "M 0.80", MaxRangeNM: 2600, MinRunwayM: 1300,
+		MaxPax: 136, LoadFactorMin: 0.76, LoadFactorMax: 0.95, ShortRunwayPaxFactor: 0.82,
+		CargoMinKg: 1100, CargoMaxKg: 3000, ShortRunwayCargoFactor: 0.65,
+		OEWKg: 35700, MZFWKg: 51850, MTOWKg: 61500, MLWKg: 54000, MaxFuelKg: 13690,
+		TaxiFuelKg: 170, FuelBurnKgPerHr: 1550, CeilingFL: 410,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 350, Even: 340},
+			Medium: FLPair{Odd: 390, Even: 380},
+			Long:   FLPair{Odd: 390, Even: 380, StepToOdd: 410, StepToEven: 400},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 2", VRBaseKt: 139, Notes: "E2 tem asa super eficiente e baixíssimo consumo (usado pela Azul)."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 4", VRBaseKt: 130, Notes: "Pista curta (SBRJ/SBSP): Flaps 4 + TOGA com excelente performance."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter Flap T/O", Note: "Subida limpa até 1.000 ft AGL"},
+				{IAS: "172 kt", Flap: "Flaps 1", Note: "Recolher flaps intermediários"},
+				{IAS: "205 kt", Flap: "Flaps 0 (UP)", Note: "Asa limpa; acelerar para 250 kt abaixo de FL100"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 134, VrefBaseShortKt: 129,
+			AutobrakeNormal: "AUTOBRAKE LOW", AutobrakeWet: "AUTOBRAKE MED", AutobrakeShort: "AUTOBRAKE HI",
+			ReverseNormal: "Reverso moderado até 60 kt", ReverseShort: "Full Reverse no toque até 50 kt",
+			Steps: []ApproachStep{
+				{DistNM: "20 NM", IAS: "215 kt", Flap: "Flaps 1", Gear: "UP", Note: "Asa de alto alongamento — antecipar redução"},
+				{DistNM: "13 NM", IAS: "182 kt", Flap: "Flaps 2 / 3", Gear: "UP", Note: "Alinhar com o eixo da pista"},
+				{DistNM: "9 NM", IAS: "162 kt", Flap: "Flaps 4", Gear: "GEAR DOWN", Note: "Trem embaixo na captura da rampa"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "Flaps 5 / FULL", Gear: "DOWN", Note: "Flaps FULL recomendado em pista curta/molhada"},
+			},
+		},
+	},
+
+	// ===================== NARROWBODY (BOEING & AIRBUS) =====================
+	"B737-700": {
+		ID: "B737-700", Name: "Boeing 737-700 (SFP)", Manufacturer: "Boeing", Category: "Narrowbody",
+		CruiseSpeedKts: 445, CruiseMach: "M 0.78", MaxRangeNM: 3010, MinRunwayM: 1280,
+		MaxPax: 138, LoadFactorMin: 0.76, LoadFactorMax: 0.94, ShortRunwayPaxFactor: 0.86,
+		CargoMinKg: 1200, CargoMaxKg: 3200, ShortRunwayCargoFactor: 0.70,
+		OEWKg: 37648, MZFWKg: 55202, MTOWKg: 70080, MLWKg: 58604, MaxFuelKg: 20894,
+		TaxiFuelKg: 220, FuelBurnKgPerHr: 2300, CeilingFL: 410,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 330, Even: 320},
+			Medium: FLPair{Odd: 370, Even: 360},
+			Long:   FLPair{Odd: 390, Even: 380, StepToOdd: 410, StepToEven: 400},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 5", VRBaseKt: 138, Notes: "Versão mais leve do 737 NG; clássico da Ponte Aérea."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 15", VRBaseKt: 128, Notes: "Pacote SFP ideal para SBRJ (1.323 m) e SBSP: Flaps 15 + TOGA."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter Flap T/O", Note: "Acelerar mantendo pitch ~15° até 1.000 ft AGL"},
+				{IAS: "160–170 kt", Flap: "Flaps 5 (se T/O 15)", Note: "Passar para Flaps 5 em aceleração"},
+				{IAS: "180–190 kt", Flap: "Flaps 1", Note: "Recolher ao cruzar marca '5'"},
+				{IAS: "205–210 kt", Flap: "Flaps UP (0)", Note: "Asa limpa; acelerar para 250 kt abaixo de 10.000 ft"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 134, VrefBaseShortKt: 128,
+			AutobrakeNormal: "AUTOBRAKE 2", AutobrakeWet: "AUTOBRAKE 3", AutobrakeShort: "AUTOBRAKE 3 / MAX",
+			ReverseNormal: "Reverso moderado até 70 kt", ReverseShort: "Full Reverse no toque até 60 kt",
+			Steps: []ApproachStep{
+				{DistNM: "18 NM", IAS: "215 kt", Flap: "Flaps 1", Gear: "UP", Note: "Iniciar desaceleração"},
+				{DistNM: "14 NM", IAS: "185 kt", Flap: "Flaps 5", Gear: "UP", Note: "Interceptação do eixo da pista"},
+				{DistNM: "10 NM", IAS: "165 kt", Flap: "Flaps 15", Gear: "GEAR DOWN", Note: "Trem embaixo na rampa"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "Flaps 30 / 40*", Gear: "DOWN", Note: "*Flaps 40 em SBRJ/SBSP; Speedbrake armado"},
+			},
+		},
+	},
+	"A319": {
+		ID: "A319", Name: "Airbus A319", Manufacturer: "Airbus", Category: "Narrowbody",
+		CruiseSpeedKts: 445, CruiseMach: "M 0.78", MaxRangeNM: 3700, MinRunwayM: 1280,
+		MaxPax: 144, LoadFactorMin: 0.75, LoadFactorMax: 0.94, ShortRunwayPaxFactor: 0.85,
+		CargoMinKg: 1200, CargoMaxKg: 3400, ShortRunwayCargoFactor: 0.68,
+		OEWKg: 40800, MZFWKg: 58500, MTOWKg: 75500, MLWKg: 62500, MaxFuelKg: 19150,
+		TaxiFuelKg: 210, FuelBurnKgPerHr: 2250, CeilingFL: 390,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 330, Even: 320},
+			Medium: FLPair{Odd: 370, Even: 360},
+			Long:   FLPair{Odd: 370, Even: 360, StepToOdd: 390, StepToEven: 380},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "CONF 1+F", VRBaseKt: 136, Notes: "Configuração padrão Airbus para pista normal."},
+			ShortRunway: TakeoffFlapConfig{Position: "CONF 2 (ou CONF 3)", VRBaseKt: 126, Notes: "Clássico da LATAM em Santos Dumont (SBRJ): excelente performance curta."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter CONF T/O", Note: "Reduzir manetes para CL a ~1.500 ft"},
+				{IAS: "170 kt (F-Speed)", Flap: "CONF 1 (se T/O 2/3)", Note: "Recolher flaps mantendo slats"},
+				{IAS: "200 kt (S-Speed)", Flap: "CONF 0 (UP)", Note: "Asa limpa; acelerar para 250 kt abaixo de FL100"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 130, VrefBaseShortKt: 124,
+			AutobrakeNormal: "AUTOBRAKE LOW", AutobrakeWet: "AUTOBRAKE MED", AutobrakeShort: "AUTOBRAKE MED",
+			ReverseNormal: "Reverso suave até 70 kt", ReverseShort: "Reverso máximo imediato até 60 kt",
+			Steps: []ApproachStep{
+				{DistNM: "18 NM", IAS: "210 kt", Flap: "CONF 1", Gear: "UP", Note: "Reduzir velocidade e abrir slats"},
+				{DistNM: "13 NM", IAS: "175 kt", Flap: "CONF 2", Gear: "UP", Note: "Alinhar com o eixo da pista"},
+				{DistNM: "9 NM", IAS: "155 kt", Flap: "CONF 2", Gear: "GEAR DOWN", Note: "Trem embaixo antes da rampa"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "CONF FULL", Gear: "DOWN", Note: "Estabilizado até o arredondamento"},
+			},
+		},
+	},
+	"A321neo": {
+		ID: "A321neo", Name: "Airbus A321neo", Manufacturer: "Airbus", Category: "Narrowbody",
+		CruiseSpeedKts: 455, CruiseMach: "M 0.78", MaxRangeNM: 4000, MinRunwayM: 1900,
+		MaxPax: 220, LoadFactorMin: 0.78, LoadFactorMax: 0.95, ShortRunwayPaxFactor: 0.72,
+		CargoMinKg: 2200, CargoMaxKg: 5800, ShortRunwayCargoFactor: 0.55,
+		OEWKg: 50100, MZFWKg: 75600, MTOWKg: 97000, MLWKg: 79200, MaxFuelKg: 26400,
+		TaxiFuelKg: 250, FuelBurnKgPerHr: 2450, CeilingFL: 390,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 330, Even: 320},
+			Medium: FLPair{Odd: 350, Even: 360},
+			Long:   FLPair{Odd: 350, Even: 360, StepToOdd: 390, StepToEven: 380},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "CONF 1+F (ou CONF 2)", VRBaseKt: 149, Notes: "Narrowbody de alta capacidade; atenção à rotação suave (tailstrike)."},
+			ShortRunway: TakeoffFlapConfig{Position: "CONF 3", VRBaseKt: 140, Notes: "Pista curta/molhada: CONF 3 + TOGA total e peso reduzido."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter CONF T/O", Note: "Rotação suave (~2,5°/s); CL detent a 1.500 ft"},
+				{IAS: "182 kt (F-Speed)", Flap: "CONF 1 (se T/O 2/3)", Note: "Recolher flaps mantendo slats"},
+				{IAS: "212 kt (S-Speed)", Flap: "CONF 0 (UP)", Note: "Asa limpa; acelerar para 250 kt abaixo de FL100"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 142, VrefBaseShortKt: 136,
+			AutobrakeNormal: "AUTOBRAKE LOW", AutobrakeWet: "AUTOBRAKE MED", AutobrakeShort: "AUTOBRAKE MED",
+			ReverseNormal: "Reverso moderado até 70 kt", ReverseShort: "Reverso máximo imediato até 60 kt",
+			Steps: []ApproachStep{
+				{DistNM: "20 NM", IAS: "215 kt", Flap: "CONF 1", Gear: "UP", Note: "Desaceleração inicial"},
+				{DistNM: "15 NM", IAS: "185 kt", Flap: "CONF 2", Gear: "UP", Note: "Interceptação do localizador"},
+				{DistNM: "10 NM", IAS: "165 kt", Flap: "CONF 2", Gear: "GEAR DOWN", Note: "Baixar trem de pouso"},
+				{DistNM: "7 NM", IAS: "152 kt", Flap: "CONF 3", Gear: "DOWN", Note: "Spoilers armados"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "CONF FULL", Gear: "DOWN", Note: "Estabilizado; cuidado com flare excessivo"},
+			},
+		},
+	},
+	"B767-300ER": {
+		ID: "B767-300ER", Name: "Boeing 767-300ER", Manufacturer: "Boeing", Category: "Widebody",
+		CruiseSpeedKts: 470, CruiseMach: "M 0.80", MaxRangeNM: 5980, MinRunwayM: 2400,
+		MaxPax: 238, LoadFactorMin: 0.76, LoadFactorMax: 0.92, ShortRunwayPaxFactor: 0.68,
+		CargoMinKg: 6500, CargoMaxKg: 15000, ShortRunwayCargoFactor: 0.48,
+		OEWKg: 90011, MZFWKg: 133810, MTOWKg: 186880, MLWKg: 145150, MaxFuelKg: 73600,
+		TaxiFuelKg: 420, FuelBurnKgPerHr: 4800, CeilingFL: 430,
+		PreferredFL: PreferredFLs{
+			Short:  FLPair{Odd: 350, Even: 340},
+			Medium: FLPair{Odd: 370, Even: 360},
+			Long:   FLPair{Odd: 350, Even: 360, StepToOdd: 390, StepToEven: 400},
+		},
+		TakeoffFlaps: TakeoffProfile{
+			Normal:      TakeoffFlapConfig{Position: "Flaps 5 (ou 15)", VRBaseKt: 150, Notes: "Clássico widebody médio muito usado em rotas América do Sul ↔ EUA."},
+			ShortRunway: TakeoffFlapConfig{Position: "Flaps 15", VRBaseKt: 142, Notes: "Pista restrita: Flaps 15 + TOGA total."},
+			Retraction: []RetractionStep{
+				{IAS: "Positiva → GEAR UP", Flap: "Manter Flap T/O", Note: "Subida estável até 1.000 ft AGL"},
+				{IAS: "175 kt", Flap: "Flaps 5 (se T/O 15)", Note: "Transição inicial"},
+				{IAS: "195 kt", Flap: "Flaps 1", Note: "Recolher ao cruzar marca '5'"},
+				{IAS: "215 kt", Flap: "Flaps UP (0)", Note: "Asa limpa; acelerar para 250 kt abaixo de FL100"},
+			},
+		},
+		Approach: ApproachProfile{
+			VrefBaseNormalKt: 140, VrefBaseShortKt: 135,
+			AutobrakeNormal: "AUTOBRAKE 2", AutobrakeWet: "AUTOBRAKE 3", AutobrakeShort: "AUTOBRAKE 4",
+			ReverseNormal: "Reverso moderado até 70 kt", ReverseShort: "Full Reverse no toque até 60 kt",
+			Steps: []ApproachStep{
+				{DistNM: "20 NM", IAS: "215 kt", Flap: "Flaps 1", Gear: "UP", Note: "Iniciar desaceleração"},
+				{DistNM: "15 NM", IAS: "190 kt", Flap: "Flaps 5", Gear: "UP", Note: "Alinhar com o eixo da pista"},
+				{DistNM: "11 NM", IAS: "172 kt", Flap: "Flaps 15 / 20", Gear: "GEAR DOWN", Note: "Trem embaixo na captura da rampa"},
+				{DistNM: "5 NM (Final)", IAS: "VAPP", Flap: "Flaps 30", Gear: "DOWN", Note: "Configuração final; Speedbrake armado"},
+			},
+		},
+	},
 	"B737-800": {
 		ID: "B737-800", Name: "Boeing 737-800", Manufacturer: "Boeing", Category: "Narrowbody",
 		CruiseSpeedKts: 450, CruiseMach: "M 0.785", MaxRangeNM: 2935, MinRunwayM: 1300,
